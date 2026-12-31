@@ -17,7 +17,7 @@ from persistence.sqlite.conversation._store.rules import (
 from session_rules.reference_labels import PATH_REFERENCE_STARTS
 from session_rules.turns import (
     LEGACY_SUMMARY_PREFIX, SKILL_EXCERPT_JOINT, SUMMARY_PREFIX, _HISTORICAL_SUMMARY_PREFIXES, _MERGED_PRIOR_CONTEXT_HEADER,
-    _MERGED_SUMMARY_DELIMITER, _INFLIGHT_TASK_REPLAY_HEADER, _SUMMARY_END_MARKER,
+    _MERGED_SUMMARY_DELIMITER, _INFLIGHT_TASK_REPLAY_HEADER, _SUMMARY_END_MARKER, TYPED_ASK,
 )
 
 
@@ -138,10 +138,16 @@ _PREVIEW_NEAR_REFERENCE_SQL = "(" + " OR ".join(
     f"INSTR(SUBSTR(m.content, 1, {_PREVIEW_HEAD_CHARS}), {_sql_literal(start)}) > 0" for start in PATH_REFERENCE_STARTS) + ")"
 
 
+# A stamped ask the content does not open with: a scheduled run, whose content opens with the scheduler's frame.
+_PREVIEW_TYPED_ASK_SQL = _sql_json_extract("m.display_metadata", f"$.{TYPED_ASK}")
+
+
 # ``_preview_raw`` SELECT for every listing query (scaffolded rows: head + tail around SKILL_EXCERPT_JOINT).
 _PREVIEW_RAW_SELECT = (
     f"CASE WHEN {_PREVIEW_STANDALONE_SUMMARY_SQL} THEN {_PREVIEW_FORCE_USER_REMAINDER_SQL}"
     f" WHEN {_PREVIEW_MERGED_SUMMARY_SQL} THEN {_PREVIEW_MERGED_PRIOR_UNWRAPPED_SQL}"
+    f" WHEN m.display_metadata IS NOT NULL AND INSTR(m.content, {_PREVIEW_TYPED_ASK_SQL}) <> 1"
+    f" THEN SUBSTR({_PREVIEW_TYPED_ASK_SQL}, 1, {_PREVIEW_REFERENCE_WINDOW})"
     f" WHEN {_PREVIEW_SCAFFOLDED_SQL} AND LENGTH(m.content) > {_PREVIEW_SCAFFOLD_WINDOW * 2}"
     f" THEN SUBSTR({_PREVIEW_CONTENT_SQL}, 1, {_PREVIEW_SCAFFOLD_WINDOW}) || '{SKILL_EXCERPT_JOINT}'"
     f" || SUBSTR({_PREVIEW_CONTENT_SQL}, -{_PREVIEW_SCAFFOLD_WINDOW})"

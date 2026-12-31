@@ -903,6 +903,9 @@ def _stage_turn_user_message(
     from session_rules.display_kinds import declare_user_presentation
     if metadata := declare_user_presentation(user_msg.get("display_kind"), user_msg.get("display_metadata")):
         user_msg["display_metadata"] = metadata
+    # A scheduled job's own prompt: transcripts and previews show it instead of the frame around it.
+    if typed := _pop_turn_note(agent, "_staged_typed_ask"):
+        stamp_typed_ask(user_msg, typed)
     # The platform message id survives the turn-start flush; restart drain-window
     # recovery dedups via ``has_platform_message_id`` against this row.
     if persist_user_platform_id is not None:
